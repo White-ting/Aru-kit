@@ -33,6 +33,12 @@ App ←── 网关 ←── 上游
 - **日志不记内容。** 日志里只有时间、做了哪一步、成功还是失败、用了多久、字数。不记聊天内容，不记任何钥匙和口令。
 - **只接 OpenAI 兼容格式**：`/v1/chat/completions`、`/v1/models`，大多数 App 都是这种。程序里还留着 Anthropic 格式（`/v1/messages`）和透传、分上游的代码（0.1.2 加的），但没有真机测过，不提供、不教，见下面「没有做的」。
 
+## 想省事：一键脚本（2026-11-29）
+
+在服务器的终端里进到这个文件夹，跑 `bash setup.sh`，它会一步步问你，替你做完下面第一到第四步加上 HTTPS 和开机自启（Linux 用 systemd，Mac 用 launchd），最后告诉你 App 里填什么。`bash setup.sh check` 只检查不改、输出里没有钥匙，卡住了看它。细节和小白入门见 `教程.md`「小白先看」「最省事：一键脚本」。
+
+**别用经过这个网关说话的 AI 带你装或重启网关**：重启那几秒它自己会断线，你们会一起卡住。帮人部署的 AI 先读 `AGENTS.md`。
+
 ## 第一步：装 Node.js
 
 需要 **Node.js 20.6 或更高**。不用装任何别的东西，也不用 `npm install`。
@@ -281,3 +287,5 @@ TA 自己调心潮念的 `xinchao_context` 工具时，看到的是带数值的�
 | `lib/version.mjs` | 版本号 |
 | `test/` | 测试 |
 | `.env.example` | 配置模板 |
+| `setup.sh` | 一键安装和自检（`bash setup.sh`、`check`、`url`、`key`、`restart`） |
+| `AGENTS.md` | 给帮人部署的 AI 看的规矩 |
