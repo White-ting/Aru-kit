@@ -373,6 +373,8 @@ export function tailUserTexts(body, format) {
   const out = [];
   for (let i = msgs.length - 1; i >= 0; i--) {
     const m = msgs[i];
+    // 0.1.17：她的话和环境块中间夹着 system（Aru 0.8，Issue #1 日志 roles=…ausu），跳过接着往前找，碰到 TA 的回复才停
+    if (m && (m.role === 'system' || m.role === 'developer')) continue;
     if (!m || m.role !== 'user') break;
     if (format === 'anthropic' && Array.isArray(m.content) && m.content.some((b) => b && b.type === 'tool_result')) {
       if (i === msgs.length - 1) out.unshift(contentText(m.content));   // 0.1.14：只拿文字块，不拿回执
