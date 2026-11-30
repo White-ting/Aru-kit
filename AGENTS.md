@@ -14,7 +14,7 @@
 
 ## 2. 东西去哪拿
 
-- **一律用 Releases 里的原版压缩包**：https://github.com/White-ting/Aru-kit/releases/latest （这个地址只给正式版）。包的名字像 `knock-v2.4.zip`、`xinchao-aru-v1.2.zip`、`qun-v1.1.zip`。最新那个 Release 里没有要的包，就往前一个 Release 找。
+- **一律用 Releases 里的原版压缩包**：https://github.com/White-ting/Aru-kit/releases/latest （这个地址只给正式版）。包的名字像 `knock-v2.4.1.zip`、`xinchao-aru-v1.2.zip`、`qun-v1.1.zip`。最新那个 Release 里没有要的包，就往前一个 Release 找。
 - 标着「预发行版 / beta」的是试用版（比如守门人 × 心潮念融合版），功能还在调。对方明说要试用版才用它，并提醒对方：遇到问题请到仓库提 Issue 反馈。
 - **不要用仓库里的源码自己拼、自己构建，也不要照着教程自己写代码。** 原版代码带版本号和构建号，管理页最底下显示 White-ting 的才是原版；自己写的跟教程、快捷指令对不上。
 - 解压以后先读那个包里的 `先看我.txt`，再照 `教程.md` 一步一步做。knock 教程最后两节是专门写给你的：「给带你装的 AI」（规矩）和「附：用命令行做第 4 步」（你能跑命令时用它部署，比在网页上点稳）。

@@ -1,4 +1,4 @@
-// knock 守门人 v2.4（2026-11-24）· White-ting · 构建 dev
+// knock 守门人 v2.4.1（2026-11-30）· White-ting · 构建 dev
 // 原版在 github.com/White-ting/Aru-kit。合成的单文件，别直接改这里，改 src/ 再跑 python3 build.py
 // 使用权限：可以自己部署、自己改着用；不许转给别人或传到别处（分享请给 github.com/White-ting/Aru-kit）；不许商用。
 // 全文见 LICENSE。其中「seal.js」一段改写自 aru-host 的 wake-send.mjs（https://github.com/Aevella/aru-host），照 Apache-2.0（不受上面限制），见 LICENSE-APACHE。
@@ -660,7 +660,7 @@ async function askModel(env, config, messages) {
 // 规则没碰到的，交给小模型看一眼（定时、或者事件"差一点"碰到规则时），它说叫也照样要过硬底线
 
 // 版本和署名（11-01 起）：管理页底部、每个回复的 x-knock 头都带着。BUILD 是构建号，打包时按拿到的人换掉
-const VERSION = "2.4", RELEASED = "2026-11-24", BUILD = "dev";
+const VERSION = "2.4.1", RELEASED = "2026-11-30", BUILD = "dev";
 const KNOWN_PLACE_DAYS = 7, IDLE_REASK_H = 2;   // 常去地点看几天；没新报告时定时检查最多隔几小时再问
 const LATE_MIN = 60;   // 晚到多久的事件只记不看规则（见 handleEvent）
 const SIGN = `knock 守门人 v${VERSION}（${RELEASED}）· White-ting · 构建 ${BUILD}`;
@@ -831,6 +831,7 @@ async function storeEvent(db, ev, config, received) {
 // 快捷指令没带 App 名字的（常见：用了"快捷指令输入"变量，自动化跑的时候是空的），没名字的打开和关掉也配成一对。
 // v2.3（11-23）：再往前接——别的 App 关掉后 gap_min 分钟内又开了下一个，就算同一段，从这一串最早那次打开算起。
 // 只往前看 12 小时；打开了没等到关掉的，只算打开那一刻（防止漏报的一次打开把好几个小时都接上）
+const LONG_SPAN = 6 * 3600e3;   // 一次打开到关掉超过这么久，多半是漏报或补发乱了，不算连着用
 async function sessionMinutes(db, ev, ls = {}) {
   if (ev.type !== "app_close") return null;
   const same = ev.app ? "app = ?" : "app IS NULL", args = ev.app ? [ev.app] : [];
@@ -838,6 +839,9 @@ async function sessionMinutes(db, ev, ls = {}) {
   if (!open) return null;
   const closed = await db.prepare(`SELECT ts FROM events WHERE type = 'app_close' AND ${same} AND ts > ? AND ts < ? LIMIT 1`).bind(...args, open.ts, ev.ts).first();
   if (closed) return null;
+  // v2.4.1（11-30）：一次打开到关掉 6 小时以上的不算。手机睡着时快捷指令发不出去，早上补发还会乱序（新的关掉先到、
+  // 夜里那几次关掉后到），这时只看得到夜里的打开，会把睡觉那几个小时当成一直开着（「在 QQ 待了 448 分钟」）
+  if (ev.ts - open.ts >= LONG_SPAN) return null;
   const gap = Number(ls.gap_min) > 0 ? Number(ls.gap_min) * 60e3 : 0;
   let start = open.ts;
   const apps = new Set([ev.app || ""]);
@@ -852,7 +856,7 @@ async function sessionMinutes(db, ev, ls = {}) {
       if (k === own && e.ts >= open.ts) continue;   // 这一次本身已经算在 start 里
       if (!counts(e.app)) continue;
       if (e.type === "app_open") { if (opened.has(k)) spans.push([opened.get(k), opened.get(k), k]); opened.set(k, e.ts); }
-      else if (opened.has(k)) { spans.push([opened.get(k), e.ts, k]); opened.delete(k); }
+      else if (opened.has(k)) { if (e.ts - opened.get(k) < LONG_SPAN) spans.push([opened.get(k), e.ts, k]); opened.delete(k); }
     }
     for (const [k, t] of opened) spans.push([t, t, k]);
     spans.sort((a, b) => b[1] - a[1]);   // 按结束时间从晚到早：接不上一段，更早的也接不上

@@ -128,6 +128,18 @@ await admin("/config", "PUT", { cooldown_min: 30 });
   await go("15:00", "app_open", "B站"); await go("17:00", "app_open", "知乎");
   x = await go("17:20", "app_close", "知乎");
   check("跨 App：漏报关掉的旧打开不算连着", x.wake === false, JSON.stringify(x));
+  // 11-30 夜里手机睡着、早上补发乱序：00:5x 几次打开先在库里、关掉还没到，08:18 的关掉先到了
+  {
+    const n = mk();
+    await n.admin("/config", "PUT", { long_session: { minutes: 40 }, cooldown_min: 0 });
+    await n.sendAt("00:51", { type: "app_open", app: "QQ" }); await n.sendAt("00:53", { type: "app_open", app: "QQ" }); await n.sendAt("00:54", { type: "app_open", app: "QQ" });
+    const y = await n.sendAt("08:18", { type: "app_close", app: "QQ" });
+    check("一次打开到关掉 6 小时以上不算刷太久（夜里补发乱序）", y.wake === false && !y.rule, JSON.stringify(y));
+    await n.sendAt("09:00", { type: "app_open", app: "QQ" });
+    const z = await n.sendAt("14:59", { type: "app_close", app: "QQ" });
+    check("不到 6 小时（5 小时 59 分）照算", z.wake === true && z.rule === "long_session", JSON.stringify(z));
+    clock = keepClock;
+  }
   // once 关掉：同一段冷却过了就再敲
   await m.admin("/config", "PUT", { long_session: { minutes: 40, once: false } });
   await go("18:00", "app_open", "抖音"); x = await go("18:41", "app_close", "抖音");
