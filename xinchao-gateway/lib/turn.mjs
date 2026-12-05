@@ -16,12 +16,33 @@ export function contentText(content) {
 }
 
 /**
+ * 0.1.18：她那句里 App 或她自己设的「每句自动附上」的文字，不算她说的话（Aru 跨对话记忆的「你们不是第一次认识。这些是你们过去对话里的片段…」、
+ * 她自己写的「context=【…」）。drop 里任一前缀开头的整块去掉：数组按文字块，字符串按空一行分开的段落。只管判断和回传，发给模型的那份不动。
+ */
+export function herText(content, drop = []) {
+  if (!drop || !drop.length) return contentText(content);
+  const hit = (t) => { const x = String(t).trimStart(); return drop.some((d) => x.startsWith(d)); };
+  if (typeof content === 'string') return content.split(/(\n[ \t]*\n)/).reduce((acc, seg, k, arr) => {
+    if (k % 2) return acc;                                   // 分隔符跟着前一段走
+    if (hit(seg)) return acc;
+    return acc + (acc && k > 0 ? arr[k - 1] : '') + seg;
+  }, '');
+  if (Array.isArray(content)) {
+    return content
+      .filter((p) => p && typeof p === 'object' && p.type === 'text' && typeof p.text === 'string' && !hit(p.text))
+      .map((p) => p.text)
+      .join('\n');
+  }
+  return '';
+}
+
+/**
  * 看请求体的最后一条消息，返回：
  *   { kind: 'user', text }    她在说话（还没看跳过前缀）
  *   { kind: 'tool' }          工具调用的中间回合
  *   { kind: 'other' }         别的（没有 messages、最后一条是 assistant 等）
  */
-export function classifyLast(body, format) {
+export function classifyLast(body, format, drop = []) {
   const msgs = body && Array.isArray(body.messages) ? body.messages : null;
   if (!msgs || msgs.length === 0) return { kind: 'other' };
   const last = msgs[msgs.length - 1];
@@ -30,7 +51,7 @@ export function classifyLast(body, format) {
   if (format === 'openai') {
     if (last.role === 'tool' || last.role === 'function') return { kind: 'tool' };
     if (last.role === 'assistant' && Array.isArray(last.tool_calls) && last.tool_calls.length) return { kind: 'tool' };
-    if (last.role === 'user') return { kind: 'user', text: contentText(last.content) };
+    if (last.role === 'user') return { kind: 'user', text: herText(last.content, drop) };
     return { kind: 'other' };
   }
   // anthropic：工具结果是放在 user 消息里的 tool_result 块
@@ -38,11 +59,11 @@ export function classifyLast(body, format) {
     if (Array.isArray(last.content) && last.content.some((b) => b && b.type === 'tool_result')) {
       // 0.1.14：Aru 的语音条——TA 调 generateVoice 以后不接着发，等她回话时把「语音回执 + <environment> + 她的话」放在同一条里（测试者 DEBUG_SHAPE=3 日志）。
       // 回执旁边有文字块的先当她在说话；去掉附注一个字不剩的，后面照旧当工具回合（toolBeforeTail）
-      const t = contentText(last.content);
+      const t = herText(last.content, drop);
       if (t.trim()) return { kind: 'user', text: t, withResult: true };
       return { kind: 'tool' };
     }
-    return { kind: 'user', text: contentText(last.content) };
+    return { kind: 'user', text: herText(last.content, drop) };
   }
   return { kind: 'other' };
 }
@@ -368,7 +389,7 @@ export function toolBeforeTail(body, format) {
   return false;
 }
 
-export function tailUserTexts(body, format) {
+export function tailUserTexts(body, format, drop = []) {
   const msgs = Array.isArray(body && body.messages) ? body.messages : [];
   const out = [];
   for (let i = msgs.length - 1; i >= 0; i--) {
@@ -377,10 +398,10 @@ export function tailUserTexts(body, format) {
     if (m && (m.role === 'system' || m.role === 'developer')) continue;
     if (!m || m.role !== 'user') break;
     if (format === 'anthropic' && Array.isArray(m.content) && m.content.some((b) => b && b.type === 'tool_result')) {
-      if (i === msgs.length - 1) out.unshift(contentText(m.content));   // 0.1.14：只拿文字块，不拿回执
+      if (i === msgs.length - 1) out.unshift(herText(m.content, drop));   // 0.1.14：只拿文字块，不拿回执
       break;
     }
-    out.unshift(contentText(m.content));
+    out.unshift(herText(m.content, drop));
   }
   return out;
 }
@@ -470,6 +491,28 @@ export function replyToolText(tools, names) {
 export function hideNumbers(text) {
   const label = (n) => (n < 60 ? '偏慢' : n < 86 ? '平稳' : n < 106 ? '偏快' : '很快');
   return String(text || '').replace(/心跳\s*(\d{1,3})(?!\d)/g, (m, n) => '心跳' + label(Number(n)));
+}
+
+/**
+ * 0.1.18：NO_FEELINGS=true 时只给 TA 看「发生了什么」，不给心潮念算出来的感受（Ting 12-05：情绪注入让 AI 更像人，不是所有人都想要）。
+ * 照心潮念 4.2 此刻块的写法（src/context-envelope.js）一行行处理：
+ *   去掉：驱力、情绪、身体（心潮算的心跳呼吸）、底色、矛盾、念头；
+ *   只留事情：还在气整行不给；挂念 → 「过了她常来的点她还没来」/「她有阵子没来了」；期待 → 「她通常这个点前后会来」；
+ *   照旧：刚醒、睡着、另外（条数）、外接的行（手机、上下班这类现象）。标题改成「发生了什么」。全去光了回 ''（这句就不贴）。
+ */
+const FEEL_DROP = /^(驱力|情绪|身体|底色|矛盾|念头|持续念头)：/;
+export function factsOnly(text) {
+  const out = [];
+  for (const raw of String(text || '').split('\n')) {
+    const l = raw.trim(); if (!l) continue;
+    if (l.startsWith('【心潮·此刻')) { out.push('【心潮·此刻｜发生了什么，参考不是指令】'); continue; }
+    if (FEEL_DROP.test(l)) continue;
+    if (l.startsWith('还在气：')) continue;   // 12-05 Ting：吵过的原话也不给
+    if (l.startsWith('挂念：')) { out.push(/过了她常来的点/.test(l) ? '过了她常来的点她还没来' : '她有阵子没来了'); continue; }
+    if (l.startsWith('期待：')) { out.push('她通常这个点前后会来'); continue; }
+    out.push(raw);
+  }
+  return out.filter((x) => !x.startsWith('【心潮·此刻')).length ? out.join('\n') : '';
 }
 
 /** 0.1.15：脉那行「身体：心跳…」写明是 TA 自己的（Ting：不然 TA 可能当成她的心跳）。不管开关开没开都写。 */

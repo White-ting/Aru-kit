@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 心潮念 → Aru 适配器 v1.2（2026-11-07）· 作者 White-ting
-// 原版在 github.com/White-ting/Aru-kit；不许转发、不许商用，见 LICENSE；其中「加密投递」一段照 aru-host 的 wake-send.mjs（Apache-2.0）改写，见 LICENSE-APACHE。
+// 原版在 github.com/White-ting/Aru-kit；MIT 许可（2026-12-05 起），见 LICENSE；其中「加密投递」一段照 aru-host 的 wake-send.mjs（Apache-2.0）改写，见 LICENSE-APACHE。
 //
 // 它是心潮念官方 Runtime Bridge 的一个「进程 Adapter」：桥每收到一条投递，就启动一次本文件，
 // 把一行 JSON 信封写进 stdin；本文件把内容加密后投给你的 Aru Host（Aru 的「外部触发」），

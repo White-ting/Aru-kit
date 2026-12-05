@@ -1,14 +1,12 @@
-心潮念 → Aru 适配器 v1.2（2026-11-07）· 心潮念网关 0.1.17（2026-11-29）· 作者 White-ting
+心潮念 → Aru 适配器 v1.2（2026-11-07）· 心潮念网关 0.1.18（2026-12-05）· 作者 White-ting
 （教程第 2 步「给 Host 一个公网 HTTPS 地址」和几处踩坑提醒来自 罐儿 的补充；心潮念网关有两位测试者帮忙在真机上试过）
 
-使用权限（请先看，全文在 LICENSE.txt 和 xinchao-gateway/LICENSE）
-- 可以自己部署、自己改着用（网关部分一样）。
-- 原样的、改过的都不许转给别人，也不许传到网盘、群文件、别的仓库。想分享请给仓库地址 github.com/White-ting/Aru-kit。
-- 不许商用（包括收费帮人搭）。
+使用权限（全文在 LICENSE.txt 和 xinchao-gateway/LICENSE）
+- 2026-12-05 起适配器和网关都改成 MIT：可以随便用、改、转发、商用，保留 LICENSE 里的版权声明就行。
+- 作者以后不再维护这个项目。有问题可以自己改，或者让 AI 帮你改。
 
-这是原版压缩包，原版只在 github.com/White-ting/Aru-kit 的 Releases 里下载。网上转来的别用。
-以后的更新都会在 GitHub 同步：https://github.com/White-ting/Aru-kit
-去 Releases 下载最新的压缩包；每次改了什么写在 CHANGELOG.md 和 xinchao-gateway/CHANGELOG.md。
+原版在 GitHub：https://github.com/White-ting/Aru-kit 的 Releases 里下载。网关能看到全部聊天和模型钥匙，来路不明的改版别用。
+每次改了什么写在 CHANGELOG.md 和 xinchao-gateway/CHANGELOG.md。
 
 包里的东西：
 1. 教程.html  ← 主要看这个。双击用浏览器打开，从头跟着做；要复制的地方点一下就复制。
@@ -18,6 +16,7 @@
    里面有它自己的 教程.html。第一次碰服务器的先看它开头的「小白先看」；
    想省事就在服务器上进 xinchao-gateway 文件夹跑 bash setup.sh（一键安装，2026-11-29 加的）。
    ⚠️ 别让「经过网关说话的 AI」带你装或重启网关：重启那几秒它自己会断线，你们会一起卡住。
+   不想让 TA 带着情绪（只知道发生了什么）：网关 .env 加 NO_FEELINGS=true（0.1.18 起）；适配器送的【心潮】小消息本身就是情绪，要彻底不给就别装适配器。
 4. 教程.md  ← 想让 AI 带着你装时用：整份复制给 AI，跟它说"照这份教程一步一步带我装，我是新手"。
    教程最后有一节写给 AI 的规矩：它不会向你要口令。如果它让你把口令、凭证发给它，别发。
 5. test/run.mjs、xinchao-gateway/test/  ← 给懂代码的人自己核对用的测试，不装也行。

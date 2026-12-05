@@ -60,6 +60,7 @@ export function loadConfig({ baseDir = process.cwd(), env = process.env, envFile
   const skip = get('SKIP_PREFIXES');
   const bgp = get('BG_PATTERNS');
   const toolp = get('TOOL_PREFIXES');
+  const dropp = get('DROP_PREFIXES');
   const rtools = get('REPLY_TOOLS');
 
   return {
@@ -86,9 +87,13 @@ export function loadConfig({ baseDir = process.cwd(), env = process.env, envFile
     skipPrefixes: (skip === undefined || skip === null ? '【|〔心潮念' : String(skip)).split('|').filter(Boolean),
     // 0.1.11：这些开头的 user 消息是工具结果（Aru 把工具取回的图另起一条 user 发），当工具回合配对，不当她说话
     toolPrefixes: (toolp === undefined || toolp === null ? 'Images returned by|Tool result|Tool output' : String(toolp)).split('|').map((x) => x.trim()).filter(Boolean),
+    // 0.1.18：她那句里以这些开头的整块不算她的话。默认认得 Aru 1.8 记忆功能自动贴的三种（跨对话记忆、最近对话尾部、最近的日记，测试者 11-30）；她自己设的每句附加提示自己加
+    dropPrefixes: (dropp === undefined || dropp === null ? '你们不是第一次认识|这是你们最近几段对话的尾部原话|这是你自己记下的最近的日子' : String(dropp)).split('|').map((x) => x.trim()).filter(Boolean),
     // 0.1.14：TA 用来「说话」的工具（Aru 的语音条是 generateVoice），里面的 text 算 TA 的回话一起回传。| 分隔，不分大小写；留空 = 不算
     // 0.1.15：TA 看不看得到数值（有的 AI 不喜欢看见数字）。false = 发给 TA 的那份把数换成说法（此刻里「心跳 72」→「心跳平稳」）；人在心潮念网页上照样看得到。默认 true（照旧）
     aiSeesNumbers: bool(get('AI_SEES_NUMBERS'), true),
+    // 0.1.18：只给 TA 看发生了什么，不给感受（驱力、情绪、心跳、底色、矛盾、念头去掉；还在气、挂念只留事情）。默认 false（照旧）
+    noFeelings: bool(get('NO_FEELINGS'), false),
     // 0.1.16：此刻怎么贴。always = 每句都贴（默认，照旧）；signal = 临界点模式，只在这几种时候贴：新有驱力到了「涌」、情绪变了、
     // 冒出念头/还在气/矛盾/刚醒/睡着这几种行、她隔了 NOW_FORCE_GAP_MIN 分钟以上回来的第一句。回传、心跳不受影响
     nowMode: String(get('NOW_MODE') ?? 'always').trim().toLowerCase() === 'signal' ? 'signal' : 'always',

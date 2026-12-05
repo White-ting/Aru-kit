@@ -7,7 +7,7 @@ import { makeLogger } from './log.mjs';
 import { GatewayState } from './state.mjs';
 import { makeXinchao } from './xinchao.mjs';
 import {
-  classifyLast, startsWithSkip, looksBackground, gateCheck, injectNow, finalFromJson, makeStreamCollector, describeShape, stripAnnotations, skeleton, tailUserTexts, toolBeforeTail, describeTail, replyToolText, hideNumbers, ownBody, nowSignals, signalWhy, stripLeadMeta, appNoteKind,
+  classifyLast, startsWithSkip, looksBackground, gateCheck, injectNow, finalFromJson, makeStreamCollector, describeShape, stripAnnotations, skeleton, tailUserTexts, toolBeforeTail, describeTail, replyToolText, hideNumbers, ownBody, factsOnly, nowSignals, signalWhy, stripLeadMeta, appNoteKind,
 } from './turn.mjs';
 
 const HOP_BY_HOP = new Set([
@@ -202,13 +202,15 @@ export function createGateway({ cfg, clock = () => Date.now(), log = makeLogger(
       try { body = JSON.parse(raw.toString('utf8')); } catch { body = null; }
     }
     if (body) {
-      turn = classifyLast(body, format);
+      turn = classifyLast(body, format, cfg.dropPrefixes);
       // 0.1.4：App 塞进来的附注先去掉，再判断是不是桥递来的、是不是后台杂活；回传也只传她自己的话。
       // 0.1.6：这一轮她连着发的几条都算（Aru 会把她的话和 <environment> 拆成两条）；全是附注、没有她一个字的，不算她在说话
       let said = '', annoOnly = false;
       if (turn.kind === 'user') {
-        const texts = tailUserTexts(body, format);
-        turn.rawTurn = texts.join('\n');
+        const texts = tailUserTexts(body, format, cfg.dropPrefixes);
+        // 0.1.18：去掉每句自动附上的那几块之前的原样，用来判断「有字、但全是附注」
+        const rawTexts = cfg.dropPrefixes.length ? tailUserTexts(body, format) : texts;
+        turn.rawTurn = rawTexts.join('\n');
         // 0.1.11：先看每条是不是 Aru 自己写的（工具图 / 桥叫醒），再把开头的引用元数据（[Replying to …] + JSON + 短方括号）剥掉
         const noAnno = texts.map((x) => stripAnnotations(x, cfg.stripTags, false));
         noteKinds = noAnno.filter((x) => x.trim()).map((x) => appNoteKind(x, cfg.toolPrefixes));
@@ -222,7 +224,7 @@ export function createGateway({ cfg, clock = () => Date.now(), log = makeLogger(
           log('tail', true, { roles, lens: texts.map((x, k) => `${len(x)}>${len(cleanedAll[k])}`).join(',') });
         }
         said = parts.join('\n');
-        if (!said) { annoOnly = texts.some((x) => x.trim()); said = annoOnly ? '' : turn.text; }   // 有字、去完附注全空了 = 全是附注
+        if (!said) { annoOnly = rawTexts.some((x) => x.trim()); said = annoOnly ? '' : turn.text; }   // 有字、去完附注全空了 = 全是附注
         turn.said = said;
         // 0.1.8：只有附注、前面紧挨着工具结果 = 工具回合的后半段（Aru 在工具结果后面又塞了一条附注），照工具回合配对回传
         if (annoOnly && toolBeforeTail(body, format)) { turn = { kind: 'tool', after: 'annotation' }; annoOnly = false; }
@@ -279,11 +281,15 @@ export function createGateway({ cfg, clock = () => Date.now(), log = makeLogger(
           if (cfg.nowMode === 'signal' && !sig) log('now-attach', 'skip', { why: 'quiet' });
           else if (cfg.nowMode !== 'signal' && !state.shouldAttachNow(now.digest, gap)) log('now-attach', 'skip', { why: 'throttled' });
           else {
-          const nowText = ownBody(cfg.aiSeesNumbers ? now.text : hideNumbers(now.text));   // 0.1.15：AI_SEES_NUMBERS=false 时把数换成说法；身体那行写明是 TA 自己的
+          const base = cfg.noFeelings ? factsOnly(now.text) : now.text;   // 0.1.18：NO_FEELINGS 只留发生了什么
+          const nowText = base ? ownBody(cfg.aiSeesNumbers ? base : hideNumbers(base)) : '';   // 0.1.15：AI_SEES_NUMBERS=false 时把数换成说法；身体那行写明是 TA 自己的
+          if (!nowText) log('now-attach', 'skip', { why: 'no-facts' });   // NO_FEELINGS 去光了：这句不贴
+          else {
           outBody = Buffer.from(JSON.stringify(injectNow(body, nowText)));
           state.markAttached(now.digest);
           attachedNow = nowText;
-          log('now-attach', true, { chars: nowText.length, nums: cfg.aiSeesNumbers ? undefined : 'hidden', sig: sig || undefined });
+          log('now-attach', true, { chars: nowText.length, nums: cfg.aiSeesNumbers ? undefined : 'hidden', facts: cfg.noFeelings ? 1 : undefined, sig: sig || undefined });
+          }
           }
         }
       }
